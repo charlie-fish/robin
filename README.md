@@ -1,0 +1,92 @@
+# Robin · SuperPanel editor
+
+Create, compare and back up model railway programmes in a browser. This first release edits the data only. It does not run commands, connect to hardware or implement the SuperPanel transfer protocol.
+
+## Run on Windows
+
+1. Install [Node.js 24 LTS or newer](https://nodejs.org/).
+2. Extract the ZIP or clone the repository.
+3. Double-click **Start SuperPanel.cmd**. Keep its window open while you work. The launcher opens [the editor](http://127.0.0.1:3000) in your default browser.
+4. Press **Ctrl+C** in that window to stop the server after your changes are saved.
+
+The launcher stores the database at `%LOCALAPPDATA%\Robin SuperPanel\robin.sqlite`. It binds to the local computer only. If port 3000 is already in use, stop the previous instance or start the server manually with another port.
+
+## Open on iPhone or iPad
+
+Open the running server's HTTPS address in Safari. For the private Cloud preview, use the preview link from the originating chat while signed in to the same ChatGPT account. You can use **Share → Add to Home Screen** for a shortcut. No developer tools are needed on the phone.
+
+The Windows launcher's loopback address belongs to that computer. To use the same working layout across devices, open the same hosted server and sign in to the same Robin account. Otherwise move a backup using **Save file** and **Open file**. On iOS use Files to locate downloads. The app needs a running web server.
+
+## Edit a layout
+
+- **Riverside Junction** is editable example data in a new browser. Choose the layout name, then **New layout**, to start blank. The same menu contains layout details, reset and the example loader.
+- Guest edits stay in this browser on this site. Anyone using that browser profile can see them. Clearing site data or closing a private window can remove them. Choose **Sign in → Create an account** to save to SQLite. A new account starts blank unless you select the guest copy option. The original guest copy stays in the browser.
+- Each account has one working layout. Sign in to retrieve it. Use the account menu to update contact and panel details, change the password, sign out or permanently delete the account and its working records. Keep login and file passwords safe. There is no email recovery service.
+- Select an input by number, search by title, or use a Low or High count in the index. Select the title pencil for a 30-character title and notes. Click **Mode** to see all four behaviours. Polling follows configuration.
+- Choose a step and a command, set its values, then **Apply command**. The editor advances automatically. On phones, tap the next step to open its editor. **Mirror** writes the last command at the same position on the other side, reversing accessory positions and function states. On a phone reopen the editor to mirror.
+- The step toolbar inserts above, duplicates or deletes the selection. Insertion drops the last step. A CV occupies two adjacent steps and is edited as a unit. A pair that would straddle the end is cleared on insertion. Delete shifts later steps up and pads the end with No operation.
+- **Compare** shows two programmes with a single active selection. Choose each input number independently. The three dots beside Low and High open copy, swap and clear actions. Copy and swap include the title, notes and input mode. Clear preserves the mode. All three preserve the physical polling assignments.
+- Use **Configuration** for the eight panel settings and the default speed range. Assign outputs before using Drive output. Remove any commands referencing an output before deassigning it. A CAB address of zero is a potential hardware reset and has no reset effect in this editor.
+- **Start of Day** is off initially. Choose a mode to enable editing its table. Modes 4 and 5 for individual startup entries are available only for outputs.
+- With a step focused, use the arrow keys, Home, End and Enter. Ctrl or Command with Z undoes an edit, Shift+Z redoes it and S exports a file. Up to 35 changes are retained for undo in the current editing session.
+- **Save file** exports a complete versioned JSON layout without account, login or contact records. Optional file passwords enable AES-GCM encryption with PBKDF2-SHA-256. Encryption needs HTTPS or localhost. Where supported, choose the destination with the save picker. Otherwise use browser downloads. Browsers normally disclose the file name only. **Open file** validates before prompting to replace the current layout.
+- Wait for the saved status before closing. If another session has saved a newer revision, export your local edits to a separate file before reloading. Open the file again only if you intend to replace the newer layout.
+
+## Run from source
+
+Use a current Node.js 24 or later with built-in SQLite. The runtime has no third-party packages and the browser uses local assets. There is no install or bundling step.
+
+```sh
+npm start
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Static assets are cached in the server process. Restart after changing them.
+
+| Environment variable | Default for npm start | Purpose |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Network interface to listen on |
+| `PORT` | `3000` | HTTP port |
+| `ROBIN_DB` | `data/robin.sqlite` | SQLite file location, including the file name |
+| `SECURE_COOKIE` | unset | Set to `1` behind an HTTPS proxy to require secure cookies |
+
+For a private hosted deployment run a single persistent Node process behind an HTTPS reverse proxy. Restrict access to intended users. Registration is open to everyone who can reach the app. This release does not provide email verification, account recovery, public registration moderation or a management console. The database contains unencrypted layout and profile records. Limit filesystem access, keep the database outside `public/` and back it up with SQLite's backup facility or while the server is stopped. Do not commit database files.
+
+## Data model and compatibility decisions
+
+[server/schema.sql](server/schema.sql) defines related tables in one SQLite database so changes can be committed atomically. The server generates owner IDs. Passwords are salted and hashed with scrypt. Sessions use hashed random tokens and expire after seven days. Account validity and expiry are server-controlled.
+
+| Table | Per account or layout | Contents |
+| --- | --- | --- |
+| `users` | 1 | Login, profile, contact details, forum membership, panel details, validity and dates |
+| `sessions` | 0 or more | Session token hash, owner and expiry |
+| `datasets` | 1 | Portable layout ID, name, file metadata, dates, panel version, speed, startup settings and save revision |
+| `inputs` | 100 | Low and High rows for inputs 1–50, titles, comments, mode, startup entry and used count |
+| `steps` | 2,000 | 20 positions per state, command and two operand columns. The first stores a JSON scalar and the second stores any remaining arguments as an array |
+| `configuration` | 8 | Ordered settings for CAB, unused range, interrupt, programming CAB limit, outputs, LED, monitor and post-command delay |
+
+The portable layout ID is scoped by owner so separate users can import the same file. Input mode and startup entry apply to the physical input and are stored consistently on both rows. Notes can differ between Low and High. Removing an input programme restores End at step 1 and No operation at steps 2–20. Used counts exclude both. The last panel update remains unset.
+
+[public/model.js](public/model.js) is the shared validator. [public/edit.js](public/edit.js) handles edits. The field rules follow the supplied GUI proposal where limits differ. The decisions below should be checked against the intended firmware before any transfer work.
+
+- The macro range is 1–255. F0 is available alongside F1–F28 because it appears in the hardware menu. Locomotive addresses remain strings to preserve long addresses such as 0127. Zero means broadcast.
+- CV numbers use 1–999 and CV data uses 0–231. Signals use addresses 1–2044 and aspects 0–31. Register additions accept signed values from −15 to 15. No device-specific binary conversion is performed.
+- Start of Day defaults to mode 0 as recommended for the interface. When automatic addition is enabled, programming either side adds the input. Newly assigned outputs are also added. Existing programmes are not scanned retroactively. This differs from the manual's description of automatic addition for inputs with both sides populated.
+- Inputs 48–50 are virtual. The first output sets a contiguous output range through 50. Physical outputs reserve the matching unused range. Raising the first output does not restore polling automatically. The GUI's 0–50 input selectors are retained. Check physical limits before building device support.
+
+## Verification
+
+```sh
+npm test
+```
+
+For optional browser integration tests, install Python and Playwright in a development environment and run the following from the repository root.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium webkit firefox
+python test/browser.py
+```
+
+The browser suite uses a temporary SQLite database and isolated browser contexts. A specific engine can be selected, for example `python test/browser.py webkit`. Set `CHROMIUM` to use an installed Chromium executable. Engine tests and responsive viewport checks do not constitute physical device or firmware verification.
+
+The local [Inter](licenses/Inter.txt) font and [Lucide](licenses/Lucide.txt) icons are distributed under their respective licences.
