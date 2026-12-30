@@ -71,12 +71,11 @@ export function top(view, user) {
     <div class="tools">${tool('help', 'circle-question-mark', 'Help')}<i></i>
     ${button('account', icon('user-round') + '<span>' + esc(user?.login || 'Sign in') + '</span>' + icon('chevron-down', 15), 'account', (user?.login || 'Sign in') + ' · Account')}</div>`
 }
-export function toolbar(d, v, undo, redo) {
+export function toolbar(d, undo, redo) {
   return `<h1 class="file-name">${button('file', `<span>${esc(d.name)}</span>${icon('chevron-down', 19)}`, 'layout-title', d.name + ' · Layout menu')}
     <span id="status" role="status"></span></h1>
     <div class="tools files">
       ${tool('undo', 'undo-2', 'Undo', '', !undo)}${tool('redo', 'redo-2', 'Redo', '', !redo)}<i></i>
-      ${v.page === 'edit' ? action('compare', 'columns-2', 'Compare', 'btn compare-btn', `aria-pressed="${v.compare}"`) : ''}
       ${action('open', 'folder-open', 'Open file', 'btn open-file')}
       ${action('save', 'download', 'Save file', 'btn navy save-file')}
       ${tool('file', 'ellipsis', 'More file actions', 'narrow')}
@@ -134,8 +133,8 @@ export function panel(d, v, k) {
     <div class="title-line">${button(`notes:${n}:${k}`, `<span>${esc(side.title) || 'Add a title'}</span>${icon('pencil', 15)}`, 'input-title', (side.title || 'Add a title') + ' · Edit title and comments')}</div>
     <div class="meta">
       ${button('mode:' + k, `Mode ${row.mode} ${icon('chevron-down', 13)}`, 'mode', 'Mode ' + row.mode + ' · ' + modes[row.mode])}
-      <span class="poll"><b class="${poll === 'Normal polling' ? 'ok' : ''}"></b>${poll}</span>
-      <span class="use-count">${used(side)} / 20 used</span>
+      <span class="poll" title="${poll}"><b class="${poll === 'Normal polling' ? 'ok' : ''}"></b>${poll === 'Polled, no execution' ? 'Polled only' : poll}</span>
+      <span class="use-count" title="Steps used">${used(side)} / 20<span> used</span></span>
     </div></div>`
   const list = side.steps
     .map(([id], i) => {
@@ -146,7 +145,7 @@ export function panel(d, v, k) {
         `step:${k}:${i}`,
         `<span class="num">${pad(i + 1)}</span>${tag(cmd.icon, cmd.colour)}
       <span class="command-name">${esc(cmd.label)}</span> ${detail}${isActive ? icon('pencil', 15) : ''}`,
-        `step ${id === 'nop' ? 'no-op' : ''} ${isActive ? 'selected' : ''}`,
+        `step ${detail ? 'with-detail' : ''} ${id === 'nop' ? 'no-op' : ''} ${isActive ? 'selected' : ''}`,
         `Step ${pad(i + 1)} ${cmd.label} ${cmd.detail ?? ''}`,
         `aria-pressed="${isActive}" tabindex="${isActive || (!active && i === 0) ? 0 : -1}"`,
       )

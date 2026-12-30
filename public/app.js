@@ -42,7 +42,6 @@ const modal = $('#modal'),
   workspace = $('#workspace')
 const phone = matchMedia('(max-width: 760px)')
 const compact = matchMedia('(max-width: 975px)')
-const sheetEditor = () => phone.matches || (compact.matches && v.compare)
 const guestKey = 'robin.v1.guest'
 const defaultView = () => ({
   page: 'edit',
@@ -51,7 +50,6 @@ const defaultView = () => ({
     { n: 1, level: 'high' },
   ],
   active: 0,
-  compare: false,
   step: 0,
   search: '',
 })
@@ -97,7 +95,8 @@ function resume() {
     state.step > 19
   )
     return defaultView()
-  return state
+  const { page, panes, active, step, search } = state
+  return { page, panes, active, step, search }
 }
 function status() {
   const box = $('#status')
@@ -232,22 +231,21 @@ function scrollInto(parent, child) {
   if (c.top < p.top) parent.scrollTop -= p.top - c.top
   if (c.bottom > p.bottom) parent.scrollTop += c.bottom - p.bottom
 }
-function render(reset = false) {
+function render(reset = false, revealInput = reset) {
   const scrolls = {}
   if (!reset) for (const el of workspace.querySelectorAll('.scroller')) scrolls[el.id] = el.scrollTop
   $('#top').innerHTML = top(v, user)
-  $('#toolbar').innerHTML = toolbar(d, v, undo.length, redo.length)
+  $('#toolbar').innerHTML = toolbar(d, undo.length, redo.length)
   status()
-  const compare = v.compare
-  const indexButton = action('index', 'list', 'Input index', 'btn index-toggle')
-  workspace.className = compare ? 'compare' : ''
   if (v.page === 'edit') {
-    workspace.innerHTML = `<div class="quick">${indexButton}${action('compare', 'columns-2', compare ? 'End comparison' : 'Compare', 'btn mobile-compare')}</div>
-      <div class="desk">${compare || compact.matches ? '' : indexList(d, v)}${panel(d, v, 0)}${compare ? panel(d, v, 1) : ''}
-      ${sheetEditor() ? '' : `<div class="side">${editor(d, v, draft, last)}${notes(d, pane())}</div>`}</div>`
+    const indexButton = action('index', 'list', 'Input index', 'btn index-toggle')
+    workspace.innerHTML = `${compact.matches ? `<div class="quick">${indexButton}</div>` : ''}
+      <div class="desk">${compact.matches ? '' : indexList(d, v)}
+      ${panel(d, v, 0)}${panel(d, v, 1)}
+      ${phone.matches ? '' : `<div class="side">${editor(d, v, draft, last)}${notes(d, pane())}</div>`}</div>`
     for (const el of workspace.querySelectorAll('.scroller')) {
       el.scrollTop = scrolls[el.id] || 0
-      if (el.id !== 'index-scroll' || reset) scrollInto(el, el.querySelector('.selected'))
+      if (el.id !== 'index-scroll' || revealInput) scrollInto(el, el.querySelector('.selected'))
     }
   } else workspace.innerHTML = v.page === 'config' ? renderConfig(d) : renderStart(d)
   document.title = d.name + ' · SuperPanel'
@@ -259,11 +257,12 @@ function refreshEditor() {
   el.querySelector('.editor').outerHTML = editor(d, v, draft, last, mobile)
 }
 function activate(k, step = 0) {
-  if (k !== v.active) last = null
+  const switched = k !== v.active
+  if (switched) last = null
   v.active = k
   v.step = step
   loadDraft()
-  render()
+  render(false, switched)
 }
 function loadInput(n, level = 'low') {
   const k = v.active
@@ -272,7 +271,7 @@ function loadInput(n, level = 'low') {
   last = null
   close()
   loadDraft()
-  render(true)
+  render(false, true)
 }
 function show(html, cls = '') {
   modal.className = cls
@@ -349,7 +348,7 @@ function apply(form) {
       v.step = next
     },
   )
-  if (sheetEditor()) close()
+  if (phone.matches) close()
   else $('#editor-form select').focus({ preventScroll: true })
   toast(`Step ${pad(i + 1)} updated`)
 }
@@ -760,7 +759,7 @@ function help() {
     <p>Riverside Junction is an editable example. Choose the layout name, then New layout to start blank. Sign in to save to a private account on this server. Save file makes a portable backup.</p>
     <h3>Programme an input</h3><p>Choose an input, Low or High, and a step. Apply a command to overwrite that step and advance. A CV uses two adjacent steps. The used count excludes End and No operation.</p>
     <p>Mirror copies your last command to the same step on the other side. It reverses accessory positions and function states. Use the three dots beside Low and High to copy, swap or clear a whole programme.</p>
-    <h3>Navigation</h3><p>Compare shows two inputs. Use the input number to load another. The pencil edits the title and comments. With a step focused, use the arrow keys to move and Enter to edit. Use Ctrl or ⌘ with Z to undo, Shift + Z to redo and S to save a file.</p>
+    <h3>Navigation</h3><p>Choose each input number independently. Select a step to edit that panel. The index loads into the highlighted panel. The pencil edits the title and comments. With a step focused, use the arrow keys to move and Enter to edit. Use Ctrl or ⌘ with Z to undo, Shift + Z to redo and S to save a file.</p>
     <h3>Panel settings</h3><p>Configuration controls polling, outputs, LED behaviour and defaults. Start of Day defines startup actions. This editor stores programmes only. It does not connect to a SuperPanel.</p>`,
   )
 }
@@ -869,13 +868,6 @@ async function act(el) {
         true,
       )
       break
-    case 'compare':
-      v.compare = !v.compare
-      if (!v.compare && v.active === 1) v.panes.reverse()
-      v.active = 0
-      loadDraft()
-      render(true)
-      break
     case 'index':
       show(modalHead('Choose input') + indexList(d, v), 'index-dialog')
       scrollInto(modal.querySelector('.index-body'), modal.querySelector('.index-row.selected'))
@@ -916,7 +908,7 @@ async function act(el) {
       break
     case 'step':
       activate(k, Number(b))
-      if (sheetEditor()) mobileEditor()
+      if (phone.matches) mobileEditor()
       else $('.step.selected').focus({ preventScroll: true })
       break
     case 'adjust': {
@@ -1019,7 +1011,7 @@ document.addEventListener('change', (e) => {
     if (id === 'speed' && !drafts.speed) draft[3] = d.speed
     if (id === 'output' && !drafts.output) draft[1] = d.config.output || 1
     refreshEditor()
-    if (!sheetEditor()) $('#editor-form select').focus({ preventScroll: true })
+    if (!phone.matches) $('#editor-form select').focus({ preventScroll: true })
   } else if (el.name === 'entryInput') editEntry(Number(el.value))
 })
 document.addEventListener('keydown', (e) => {
@@ -1037,7 +1029,7 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault()
       activate(Number(which), move[e.key])
       $('.step.selected').focus({ preventScroll: true })
-    } else if (e.key === 'Enter' && !sheetEditor()) {
+    } else if (e.key === 'Enter' && !phone.matches) {
       e.preventDefault()
       activate(Number(which), pos)
       $('#editor-form select').focus()
@@ -1059,7 +1051,7 @@ document.addEventListener('keydown', (e) => {
 })
 function adaptScreen() {
   if (!v || v.page !== 'edit') return
-  if (!sheetEditor() && modal.classList.contains('mobile-editor')) close()
+  if (!phone.matches && modal.classList.contains('mobile-editor')) close()
   render()
 }
 for (const query of [phone, compact]) {

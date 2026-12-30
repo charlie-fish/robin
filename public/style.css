@@ -328,28 +328,23 @@ nav {
 .files .tool + .tool {
   margin-left: -4px;
 }
-.narrow,
-.quick,
-.mobile-compare {
+.narrow {
   display: none;
 }
 .desk {
+  /* Split the former input column equally and give the editor 80% of
+     its previous width. The index absorbs the balance after the new gap. */
+  --columns: calc(100% - 2 * var(--gap));
+  --editor-base: max(320px, calc(var(--columns) * 1.05 / 3.55));
+  --index-base: max(265px, calc((var(--columns) - var(--editor-base)) * 0.92 / 2.5));
+  --input-width: calc((var(--columns) - var(--index-base) - var(--editor-base)) / 2);
+  --editor-width: calc(var(--editor-base) * 0.8);
   display: grid;
-  grid-template-columns: minmax(265px, 0.92fr) minmax(385px, 1.58fr) minmax(320px, 1.05fr);
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--input-width)) var(--editor-width);
   gap: var(--gap);
   height: var(--height);
   min-height: 575px;
   margin-bottom: 24px;
-}
-.compare .desk {
-  grid-template-columns: minmax(310px, 1fr) minmax(310px, 1fr) minmax(300px, 0.86fr);
-}
-.compare .quick {
-  display: flex;
-  margin-bottom: 12px;
-}
-.compare .desk {
-  height: calc(var(--height) - 51px);
 }
 .card {
   min-width: 0;
@@ -459,7 +454,7 @@ input::placeholder {
   font-size: 13px;
 }
 .index-row.labels {
-  height: 35px;
+  height: 26.25px;
   align-items: center;
   font-size: 10.5px;
   padding-right: 13px;
@@ -469,7 +464,7 @@ input::placeholder {
 }
 .index-body .index-row {
   border-bottom: 1px solid var(--rule);
-  height: 44px;
+  height: 33px;
 }
 .index-body button {
   font-weight: 500;
@@ -531,7 +526,8 @@ input::placeholder {
   display: none;
   position: absolute;
   right: 0;
-  top: 6px;
+  top: 0;
+  height: 100%;
   width: 25px;
   background: #f2f5f8;
 }
@@ -550,16 +546,25 @@ input::placeholder {
   padding: 22px;
   text-align: center;
 }
+.pane {
+  --in: 14px;
+}
+.pane.active {
+  border-color: #ebb448;
+}
 .panel-head {
-  padding: 17px var(--in) 16px;
+  padding: 13px var(--in);
 }
 .panel-top {
-  gap: 14px;
+  gap: 8px;
+  justify-content: space-between;
 }
 .input-id {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.3px;
+  gap: 4px;
+  white-space: nowrap;
 }
 .input-id .icon,
 .input-title .icon {
@@ -576,7 +581,7 @@ input::placeholder {
   height: 28px;
   border-radius: 6px;
   font-size: 12.5px;
-  min-width: 55px;
+  min-width: 46px;
   color: #5b6b82;
 }
 .levels [aria-pressed='true'] {
@@ -585,15 +590,14 @@ input::placeholder {
   box-shadow: 0 1px 2px #26374e22;
 }
 .panel-top > .tool {
-  margin-left: auto;
-  margin-right: -7px;
+  width: 26px;
 }
 .panel-top > .tool .icon {
   width: 22px;
   height: 22px;
 }
 .input-title {
-  font-size: 22px;
+  font-size: 18px;
   letter-spacing: -0.65px;
   font-weight: 670;
   gap: 12px;
@@ -608,16 +612,18 @@ input::placeholder {
   margin: 10px 0 11px;
 }
 .meta {
-  gap: 13px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 11.5px;
   color: var(--muted);
   font-weight: 475;
 }
 .mode {
+  flex: none;
   border: 1px solid var(--line);
-  padding: 4px 8px;
-  gap: 7px;
-  font-size: 12px;
+  padding: 4px 6px;
+  gap: 4px;
+  font-size: 11.5px;
+  white-space: nowrap;
   color: var(--text);
   border-radius: 6px;
 }
@@ -640,19 +646,23 @@ input::placeholder {
   white-space: nowrap;
 }
 .step-head {
-  min-height: 40px;
+  min-height: 30px;
   display: flex;
   align-items: center;
 }
 .step-head > span:first-child,
 .step > .num {
-  width: 64px;
+  width: 43px;
   flex: none;
   text-align: center;
 }
 .step-head .tools {
-  margin: 0 12px 0 auto;
+  margin: 0 6px 0 auto;
   gap: 0;
+}
+.step-head .tool {
+  width: 29px;
+  height: 28px;
 }
 .step-head .icon {
   width: 16px;
@@ -662,26 +672,27 @@ input::placeholder {
   color: #a72b25;
 }
 .step {
-  padding: 0 var(--in) 0 0;
+  padding: 0 10px 0 0;
   width: 100%;
-  height: 50px;
+  height: 37.5px;
   display: flex;
   justify-content: flex-start;
   gap: 0;
   border-bottom: 1px solid var(--rule);
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.17;
   text-align: left;
   color: var(--text);
 }
 .tag {
-  height: 28px;
-  width: 28px;
+  height: 23px;
+  width: 23px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
   border-radius: 7px;
-  margin-right: 11px;
+  margin-right: 7px;
 }
 .tag .icon {
   stroke-width: 2;
@@ -725,7 +736,7 @@ input::placeholder {
 }
 .step .detail {
   margin-left: auto;
-  padding: 3px 9px;
+  padding: 3px 6px;
   border: 1px solid #e3e8ef;
   border-radius: 6px;
   background: #f6f8fb;
@@ -740,20 +751,15 @@ input::placeholder {
   border-color: #f4da8e;
 }
 .step > .icon {
-  margin-left: 14px;
+  margin-left: 7px;
   color: #9c6607;
 }
 .no-op .command-name {
   color: var(--faint);
   font-weight: 430;
 }
-.compare .pane.active {
-  border-color: #ebb448;
-}
-.compare .desk .step {
-  font-size: 13px;
-}
 .side {
+  --in: 16px;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -1222,15 +1228,15 @@ dialog::backdrop {
     grid-template-columns: 53px minmax(0, 1fr) 45px 45px;
   }
   .index-body .index-row {
-    height: 46px;
+    height: 34.5px;
   }
   .step {
-    height: 52px;
-    font-size: 14px;
+    height: 39px;
+    font-size: 13.5px;
   }
   .step-head > span:first-child,
   .step > .num {
-    width: 70px;
+    width: 46px;
   }
   .fields > * {
     margin-top: 19px;
@@ -1264,10 +1270,10 @@ dialog::backdrop {
     margin: 6px 0 9px;
   }
   .step {
-    height: 44px;
+    height: 33px;
   }
   .index-body .index-row {
-    height: 39px;
+    height: 29.25px;
   }
   .editor form {
     padding-block: 13px 7px;
@@ -1301,36 +1307,19 @@ dialog::backdrop {
     gap: 16px;
   }
   .desk {
-    grid-template-columns: 245px minmax(330px, 1fr) 296px;
+    --index-base: 245px;
+    --editor-base: 296px;
   }
   .index-row {
     grid-template-columns: 40px minmax(0, 1fr) 32px 32px;
     padding-right: 8px;
     font-size: 12.5px;
   }
-  .step-head > span:first-child,
-  .step > .num {
-    width: 48px;
-  }
-  .step {
-    font-size: 13px;
-  }
-  .step .detail {
-    font-size: 11.5px;
-    padding-inline: 6px;
-  }
-  .meta {
-    gap: 8px;
-    font-size: 11.5px;
-  }
   .btn {
     padding-inline: 12px;
   }
   .files .btn + .btn {
     margin-left: 2px;
-  }
-  .compare .desk {
-    grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) 285px;
   }
   .layout-title {
     font-size: 22px;
@@ -1362,30 +1351,18 @@ dialog::backdrop {
   .account {
     width: 32px;
   }
-  .desk > .index {
-    display: none;
-  }
   .desk {
-    grid-template-columns: 1.3fr 1fr;
+    --columns: calc(100% - var(--gap));
+    --index-base: 0px;
+    --editor-base: calc(var(--columns) / 2.3);
+    grid-template-columns: repeat(2, var(--input-width)) var(--editor-width);
+    justify-content: center;
     height: calc(var(--height) - 51px);
   }
   .quick {
     display: flex;
-    gap: 10px;
+    justify-content: center;
     margin-bottom: 12px;
-  }
-  .compare .desk {
-    grid-template-columns: 1fr 1fr;
-    min-height: 0;
-    height: auto;
-    align-items: start;
-  }
-  .compare .pane {
-    height: calc(var(--height) - 51px);
-    min-height: 470px;
-  }
-  .compare .side {
-    display: none;
   }
   .file-name {
     display: block;
@@ -1469,7 +1446,6 @@ dialog::backdrop {
   .files {
     gap: 3px;
   }
-  .files .compare-btn,
   .files .btn span,
   .side {
     display: none;
@@ -1486,77 +1462,23 @@ dialog::backdrop {
     width: 29px;
   }
   .quick {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .mobile-compare {
-    display: inline-flex;
+    justify-content: flex-start;
   }
   .quick .btn {
     min-height: 38px;
   }
-  .desk,
-  .compare .desk {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
-  }
-  .pane {
-    height: calc(100vh - 242px);
-    height: calc(100dvh - 242px);
-    min-height: 455px;
-  }
-  .compare .pane {
-    height: 435px;
-    min-height: 0;
-  }
-  .compare .side {
-    display: none;
-  }
-  .panel-head {
-    padding-block: 13px;
-  }
-  .title-line {
-    margin: 7px 0 10px;
-  }
-  .input-title {
-    font-size: 20px;
-  }
-  .input-id {
-    font-size: 15px;
-  }
-  .levels button {
-    height: 30px;
-  }
-  .levels {
-    margin-left: auto;
-  }
-  .panel-top > .tool {
-    margin-left: 0;
-  }
-  .step-head .tool {
-    width: 40px;
-    height: 38px;
+  .desk {
+    gap: 8px;
+    margin-inline: -4px;
+    margin-bottom: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: calc(100vh - 244px);
+    height: calc(100dvh - 244px);
+    min-height: 410px;
   }
   .step,
   .index-body .index-row {
-    height: 47px;
-  }
-  .step > .icon {
-    margin-left: 7px;
-  }
-  .step {
-    padding-right: 12px;
-    font-size: 13px;
-  }
-  .tag {
-    margin-right: 8px;
-  }
-  .step .detail {
-    white-space: normal;
-    max-width: 40%;
+    height: 35.25px;
   }
   .mobile-editor,
   .index-dialog {
@@ -1568,6 +1490,10 @@ dialog::backdrop {
     width: 100%;
     max-width: none;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  .mobile-editor {
+    width: 80%;
+    margin-inline: auto;
   }
   .mobile-editor .card {
     border: 0;
@@ -1584,9 +1510,6 @@ dialog::backdrop {
   }
   .index-name {
     padding-right: 24px;
-  }
-  .index-body .index-row {
-    height: 47px;
   }
   .settings,
   .settings.start {
@@ -1621,19 +1544,6 @@ dialog::backdrop {
   .files .tool {
     width: 26px;
   }
-  .meta {
-    font-size: 11px;
-  }
-  .panel-top {
-    gap: 7px;
-  }
-  .levels button {
-    min-width: 48px;
-  }
-  .step-head > span:first-child,
-  .step > .num {
-    width: 43px;
-  }
   .modal-content,
   .modal-actions,
   .modal-head {
@@ -1641,7 +1551,6 @@ dialog::backdrop {
   }
 }
 @media (max-width: 365px) {
-  .use-count,
   .account span,
   #top .account span {
     display: none;
@@ -1651,6 +1560,165 @@ dialog::backdrop {
   }
   .btn {
     font-size: 12px;
+  }
+}
+@media (max-width: 1419px) {
+  .pane {
+    --in: 11px;
+  }
+  .use-count span,
+  .step > .icon {
+    display: none;
+  }
+  .step .detail {
+    padding-inline: 5px;
+    font-size: 11.5px;
+  }
+  .step-head > span:first-child,
+  .step > .num {
+    width: 39px;
+  }
+  .side {
+    --in: 13px;
+  }
+}
+/* On narrow screens keep both command lists aligned, even when a
+   programme has a longer title or a different polling status. */
+@media (max-width: 1220px) {
+  .panel-top {
+    gap: 4px;
+  }
+  .levels button {
+    min-width: 42px;
+  }
+  .step {
+    padding-right: 7px;
+    font-size: 12.5px;
+  }
+  .step .tag {
+    width: 21px;
+    height: 21px;
+    margin-right: 5px;
+  }
+  .step .tag .icon {
+    width: 15px;
+  }
+  .meta {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .mode {
+    padding-inline: 4px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .poll {
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .editor .section-heading {
+    gap: 7px;
+  }
+  .command-select select {
+    font-size: 13px;
+    padding: 0 26px 0 39px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1060px), (max-width: 502px) {
+  .pane {
+    --in: 9px;
+  }
+  .panel-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .input-id {
+    justify-self: start;
+  }
+  .levels {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .levels button {
+    flex: 1;
+  }
+  .panel-head {
+    padding-block: 6px 9px;
+  }
+  .title-line {
+    margin: 8px 0;
+  }
+  .input-title {
+    font-size: 16px;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .poll {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 34px 26px 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .step .num,
+  .step .tag,
+  .step .command-name {
+    grid-row: 1 / 3;
+  }
+  .step > .num {
+    width: 34px;
+  }
+  .step .command-name {
+    grid-column: 3;
+    margin: 0;
+  }
+  .step.with-detail .command-name {
+    grid-row: 1;
+    align-self: end;
+  }
+  .step .detail,
+  .step.selected .detail {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: start;
+    justify-self: start;
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+}
+@media (min-width: 976px) and (max-width: 1010px), (max-width: 431px) {
+  .step {
+    grid-template-columns: 30px 0 1fr;
+    padding-right: 4px;
+    font-size: 12px;
+  }
+  .step > .num {
+    width: 30px;
+    font-size: 11.5px;
+  }
+  .step .tag,
+  .step-head > span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .mobile-editor .section-heading > .icon {
+    display: none;
+  }
+  .step {
+    grid-template-columns: 26px 0 1fr;
+    font-size: 11px;
+  }
+  .step > .num {
+    width: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

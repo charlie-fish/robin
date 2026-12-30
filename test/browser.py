@@ -44,12 +44,45 @@ def exercise(p, engine, url):
         expect(q(f'.active [data-act="step:0:{i-1}"]')).to_contain_text(text)
 
     def check_width():
+        width = page.viewport_size['width']
+        # Wait for matchMedia to move the index and editor when resizing.
+        expect(q('.desk > .index')).to_have_count(int(width > 975))
+        expect(q('.desk > .side')).to_have_count(int(width > 760))
         assert page.evaluate("document.body.scrollWidth<=innerWidth"), "Horizontal overflow"
+        expect(q('.desk .pane:visible')).to_have_count(2)
+        left, right = q('.desk .pane').evaluate_all(
+            'panels => panels.map(panel => panel.getBoundingClientRect().toJSON())'
+        )
+        assert left['right'] <= right['left'] and left['top'] == right['top'], (width, left, right)
+        assert abs(left['width'] - right['width']) < 1
 
-    expect(q('.step')).to_have_count(20)
+    expect(q('[data-act=compare]')).to_have_count(0)
+    expect(q('.pane').first).to_have_attribute('aria-label', 'Input 1 low')
+    expect(q('.pane').last).to_have_attribute('aria-label', 'Input 1 high')
+    for panel in q('.pane').all():
+        expect(panel.locator('.step')).to_have_count(20)
     expect(q('.index-body .index-row')).to_have_count(50)
     expect(q('#status')).to_contain_text('Saved locally')
     check_width()
+    # At 1366 × 820 the original input and editor widths were 562 and 374 px.
+    assert abs(q('.pane').first.bounding_box()['width'] - 281) < 1
+    assert abs(q('.editor').bounding_box()['width'] - 299) < 1
+    assert abs(q('.index-body .index-row').first.bounding_box()['height'] - 33) < 0.1
+    assert abs(q('.step').first.bounding_box()['height'] - 37.5) < 0.1
+
+    click('step:1:0')
+    click('load:2:high')
+    expect(q('.pane.active')).to_have_attribute('aria-label', 'Input 2 high')
+    choose('macro')
+    value(0, '155')
+    apply()
+    expect(q('[data-act="step:1:0"]')).to_contain_text('Macro 155')
+    expect(q('[data-act="step:0:0"]')).to_contain_text('Accessory 101')
+    page.reload()
+    expect(q('.pane.active')).to_have_attribute('aria-label', 'Input 2 high')
+    expect(q('.pane').first).to_have_attribute('aria-label', 'Input 1 low')
+    expect(q('[data-act="step:1:0"]')).to_contain_text('Macro 155')
+    click('load:1:high')
     q('.step').first.click()
     page.keyboard.press('End')
     expect(q('.step-id')).to_contain_text('20')
@@ -100,7 +133,7 @@ def exercise(p, engine, url):
     fill('title', 'Up main <test>')
     fill('comments', 'Yard & engine road')
     submit()
-    expect(q('.input-title')).to_contain_text('Up main <test>')
+    expect(q('.input-title').first).to_contain_text('Up main <test>')
     click('mode:0')
     q('#modal [name=mode]').nth(2).check()
     submit()
@@ -109,14 +142,13 @@ def exercise(p, engine, url):
     fill('target', '50')
     submit()
     submit()
-    click('compare')
     click('choose:1')
     fill('n', '50')
     q('#modal [name=level]').select_option('High')
     submit()
     expect(q('.pane').last.locator('.input-title')).to_contain_text('Up main <test>')
     expect(q('.pane').last.locator('.mode')).to_contain_text('Mode 2')
-    click('compare')
+    expect(q('.pane').first).to_have_attribute('aria-label', 'Input 1 low')
     click('actions:0')
     click('clear', '#modal')
     submit()
@@ -200,11 +232,16 @@ def exercise(p, engine, url):
 
     page.set_viewport_size({'width':390,'height':844})
     check_width()
+    available = q('#workspace').bounding_box()['width']
+    assert abs(q('.pane').first.bounding_box()['width'] - available / 2) < 1
+    assert abs(q('.step').first.bounding_box()['height'] - 35.25) < 0.1
     click('index')
+    assert abs(q('.index-body .index-row').first.bounding_box()['height'] - 35.25) < 0.1
     q('#modal input[type=search]').fill('50')
     click('load:50:high', '#modal')
     click('step:0:0')
     choose('add')
+    assert abs(q('.mobile-editor').bounding_box()['width'] - 312) < 1
     value(0, '15')
     value(1, '-15')
     apply()
