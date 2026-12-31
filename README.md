@@ -2,20 +2,21 @@
 
 Create, compare and back up model railway programmes in a browser. This first release edits the data only. It does not run commands, connect to hardware or implement the SuperPanel transfer protocol.
 
-## Run on Windows
+## Standalone downloads
 
-1. Install [Node.js 24 LTS or newer](https://nodejs.org/).
-2. Extract the ZIP or clone the repository.
-3. Double-click **Start SuperPanel.cmd**. Keep its window open while you work. The launcher opens [the editor](http://127.0.0.1:3000) in your default browser.
-4. Press **Ctrl+C** in that window to stop the server after your changes are saved.
+**Windows single file** — [Download SuperPanel.html](https://robin-superpanel-test.luxebrush16.chatgpt.site/SuperPanel.html), save it in a permanent folder and open it in a browser. The editor, font and icons are embedded in that file. There is no setup or sign-in. Use **Save file** to keep separate layout backups. Browser storage for a local file can change when you move or rename it.
+
+**Windows x64 with local accounts** — Extract the full Windows package and double-click **Start SuperPanel.cmd**. Keep its window open while you work. The launcher opens [the editor](http://127.0.0.1:3000) in your default browser. Press **Ctrl+C** in that window when you finish. The Windows package includes Node.js. If using a source checkout instead, install [Node.js 24 LTS or newer](https://nodejs.org/) first.
 
 The launcher stores the database at `%LOCALAPPDATA%\Robin SuperPanel\robin.sqlite`. It binds to the local computer only. If port 3000 is already in use, stop the previous instance or start the server manually with another port.
 
 ## Open on iPhone or iPad
 
-Open the running server's HTTPS address in Safari. For the private Cloud preview, use the preview link from the originating chat while signed in to the same ChatGPT account. You can use **Share → Add to Home Screen** for a shortcut. No developer tools are needed on the phone.
+1. Open [the on-device editor](https://robin-superpanel-test.luxebrush16.chatgpt.site/standalone/) in Safari. From a self-hosted site, use the `/standalone/` path over HTTPS.
+2. Choose **Share → Add to Home Screen**. Leave **Open as Web App** enabled if offered, then tap **Add**.
+3. Launch **SuperPanel** from the new icon while online. Wait until the top bar says **Ready offline**. You can now open and edit layouts without a connection. If the page says **Online only**, tap that message for help.
 
-The Windows launcher's loopback address belongs to that computer. To use the same working layout across devices, open the same hosted server and sign in to the same Robin account. Otherwise move a backup using **Save file** and **Open file**. On iOS use Files to locate downloads. The app needs a running web server.
+The Home Screen editor saves one working layout locally and never contacts the account service. Safari and the installed app can have separate storage. **Save file** in your original editor and **Open file** in the new one to transfer a layout. On iOS use Files to locate backups. Keep copies outside the app because clearing browser data or removing the app can delete stored layouts. The usual shared website still supports sign-in.
 
 ## Edit a layout
 
@@ -44,6 +45,23 @@ npm start
 ```
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Static assets are cached in the server process. Restart after changing them.
+
+## Build the optional downloads
+
+Create the single HTML file using a temporary esbuild browser bundle. The final file requires no packages.
+
+```sh
+npm exec --yes --package=esbuild@0.27.3 -- esbuild public/app.js --bundle --platform=browser --target=es2020 --minify --outfile=portable-app.js
+node scripts/portable.mjs portable-app.js SuperPanel.html
+```
+
+To make the Windows x64 ZIP, download [the official runtime archive](https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip) and run the packaging script with Python 3.11 or later. It verifies the archive checksum and includes the runtime licence. The package excludes working databases.
+
+```sh
+python scripts/package-windows.py node-v24.24.0-win-x64.zip SuperPanel-Windows-x64.zip
+```
+
+## Server settings
 
 | Environment variable | Default for npm start | Purpose |
 | --- | --- | --- |
@@ -88,6 +106,7 @@ For optional browser integration tests, install Python and Playwright in a devel
 python -m pip install playwright
 python -m playwright install chromium webkit firefox
 python test/browser.py
+python test/standalone.py
 ```
 
 The browser suite uses a temporary SQLite database and isolated browser contexts. A specific engine can be selected, for example `python test/browser.py webkit`. Set `CHROMIUM` to use an installed Chromium executable. Engine tests and responsive viewport checks do not constitute physical device or firmware verification.

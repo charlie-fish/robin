@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { check, Invalid, blank } from '../public/model.js'
 import { openStore, Conflict } from './store.js'
+import { standaloneFiles } from '../standalone/assets.mjs'
 
 const derive = promisify(scrypt)
 const random = () => randomBytes(32).toString('hex')
@@ -89,14 +90,22 @@ const mime = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
 }
 function staticFiles() {
   const files = new Map()
-  for (const name of readdirSync(dir)) {
+  function add(name, bytes) {
     const type = mime[extname(name)]
-    if (!type) continue
-    const bytes = readFileSync(new URL(name, dir))
     files.set('/' + name, { type, bytes, compressed: gzipSync(bytes), etag: '"' + hash(bytes) + '"' })
+  }
+  for (const name of readdirSync(dir)) {
+    if (mime[extname(name)]) add(name, readFileSync(new URL(name, dir)))
+  }
+  for (const [name, bytes] of standaloneFiles()) {
+    const shared = files.get('/' + name)
+    if (shared && shared.bytes.equals(bytes)) files.set('/standalone/' + name, shared)
+    else add('standalone/' + name, bytes)
   }
   return files
 }
@@ -231,7 +240,8 @@ export function application(path) {
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     const url = req.url.split('?')[0]
-    const file = files.get(url === '/' ? '/index.html' : url)
+    if (url === '/standalone') return res.writeHead(308, { Location: '/standalone/' }).end()
+    const file = files.get(url === '/' || url === '/standalone/' ? url + 'index.html' : url)
     if (file && ['GET', 'HEAD'].includes(req.method)) {
       res.setHeader('Content-Type', file.type)
       res.setHeader('ETag', file.etag)

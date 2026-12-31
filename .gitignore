@@ -7,3 +7,7 @@ node_modules/
 __pycache__/
 test-results/
 *.superpanel.json
+/portable-app.js
+/SuperPanel.html
+/SuperPanel-Windows-*.zip
+/node-*-win-*.zip

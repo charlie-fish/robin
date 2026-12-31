@@ -39,6 +39,7 @@ import {
   num,
   comments,
   select,
+  deviceStatus,
   top,
   toolbar,
   indexList,
@@ -55,7 +56,9 @@ const modal = $('#modal'),
   workspace = $('#workspace')
 const phone = matchMedia('(max-width: 760px)')
 const compact = matchMedia('(max-width: 975px)')
-const guestKey = 'robin.v1.guest'
+const standalone = document.documentElement.hasAttribute('data-standalone')
+const guestKey = standalone ? 'robin.v1.standalone' : 'robin.v1.guest'
+let device = standalone ? 'Preparing…' : ''
 const defaultView = () => ({
   page: 'edit',
   panes: [
@@ -84,7 +87,7 @@ let pending = false,
 const pane = () => v.panes[v.active]
 const steps = () => d.inputs[pane().n - 1][pane().level].steps
 const pasteStart = () => Math.min(v.step, v.rangeAnchor ?? v.step)
-const viewKey = () => 'robin.v1.view.' + (user?.owner_id || 'guest')
+const viewKey = () => 'robin.v1.view.' + (standalone ? 'standalone' : user?.owner_id || 'guest')
 function remember() {
   try {
     localStorage.setItem(viewKey(), JSON.stringify({ ...v, id: d.id }))
@@ -250,7 +253,7 @@ function scrollInto(parent, child) {
 function render(reset = false, revealInput = reset) {
   const scrolls = {}
   if (!reset) for (const el of workspace.querySelectorAll('.scroller')) scrolls[el.id] = el.scrollTop
-  $('#top').innerHTML = top(v, user)
+  $('#top').innerHTML = top(v, user, device)
   $('#toolbar').innerHTML = toolbar(d, undo.length, redo.length)
   status()
   if (v.page === 'edit') {
@@ -854,11 +857,26 @@ function profileForm() {
     },
   )
 }
+function deviceInfo() {
+  const ready = device === 'Ready offline'
+  const status = ready
+    ? 'The editor is available without an internet connection.'
+    : device === 'Online only'
+      ? 'Offline installation did not complete. Open this page in Safari, Edge or Chrome with an internet connection and reload. Allow site storage.'
+      : 'Stay online until the top bar says Ready offline.'
+  dialog(
+    device,
+    `<p>${status}</p>
+    ${location.protocol === 'file:' ? '' : '<h3>Install on iPhone or iPad</h3><p>Open this link in Safari. Tap Share, then Add to Home Screen. Leave Open as Web App on if offered. Launch the new icon while online and wait for Ready offline before editing.</p>'}
+    <h3>Keep your work</h3><p>The current layout is saved on this device. The Home Screen app can have separate storage from Safari. Clearing site data or removing the app may erase the layout.</p>
+    <p>Use Save file to keep a backup in Files. Use Open file to restore it or bring in a layout from another device.</p>`,
+  )
+}
 function help() {
   dialog(
     'Using SuperPanel',
     `<h3>Working layouts</h3>
-    <p>Riverside Junction is an editable example. Choose the layout name, then New layout to start blank. Sign in to save to a private account on this server. Save file makes a portable backup.</p>
+    <p>Riverside Junction is an editable example. Choose the layout name, then New layout to start blank. ${standalone ? 'Edits stay on this device. Use Open file to bring in a layout.' : 'Sign in to save to a private account on this server.'} Save file makes a portable backup.</p>
     <h3>Programme an input</h3><p>Choose an input, Low or High, and a step. Apply a command to overwrite that step and advance. A CV uses two adjacent steps. The used count excludes End and No operation.</p>
     <p>Mirror copies your last command to the same step on the other side. It reverses accessory positions and function states. Use the three dots beside Low and High to copy, swap or clear a whole programme.</p>
     <h3>Copy and paste rows</h3>
@@ -889,6 +907,9 @@ async function act(el, shiftKey) {
       break
     case 'help':
       help()
+      break
+    case 'device':
+      deviceInfo()
       break
     case 'close':
       close()
@@ -1210,7 +1231,36 @@ for (const query of [phone, compact]) {
   if (query.addEventListener) query.addEventListener('change', adaptScreen)
   else query.addListener(adaptScreen)
 }
-request('session')
-  .catch(() => ({ user: null }))
-  .then(loadSession)
-  .catch((error) => toast(error.message, true))
+async function prepareOffline() {
+  if (location.protocol === 'file:') return
+  const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+  const installing = registration.installing
+  if (!registration.active && installing) {
+    await new Promise((resolve, reject) => {
+      function checkState() {
+        if (installing.state === 'activated') resolve()
+        else if (installing.state === 'redundant') reject(new Error('Offline installation failed.'))
+        else return
+        installing.removeEventListener('statechange', checkState)
+      }
+      installing.addEventListener('statechange', checkState)
+      checkState()
+    })
+  }
+  await navigator.serviceWorker.ready
+}
+if (standalone) {
+  // No session request or account writes in the on-device editor.
+  loadSession({ user: null })
+  prepareOffline()
+    .then(() => 'Ready offline', () => 'Online only')
+    .then((label) => {
+      device = label
+      $('.device-status').outerHTML = deviceStatus(device)
+    })
+} else {
+  request('session')
+    .catch(() => ({ user: null }))
+    .then(loadSession)
+    .catch((error) => toast(error.message, true))
+}

@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "SuperPanel",
+  "short_name": "SuperPanel",
+  "description": "Edit model railway input programmes and back up layouts on this device.",
+  "lang": "en-GB",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#142339",
+  "background_color": "#f2f4f8",
+  "icons": [
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ]
+}

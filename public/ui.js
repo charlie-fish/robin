@@ -65,7 +65,11 @@ export const settingsRow = (act, title, summary, value) =>
     'setting',
   )
 
-export function top(view, user) {
+export function deviceStatus(label) {
+  const symbol = label === 'Ready offline' ? 'circle-check' : label === 'Online only' ? 'triangle-alert' : 'clock'
+  return button('device', icon(symbol, 16) + '<span>' + label + '</span>', 'device-status', label + ' · Installation and backups')
+}
+export function top(view, user, device) {
   const nav = [
     ['edit', 'list-tree', 'Programme'],
     ['config', 'sliders-horizontal', 'Configuration'],
@@ -74,7 +78,7 @@ export function top(view, user) {
   return `<div class="brand"><img alt="" width="37" height="37" src="./mark.svg">SuperPanel</div>
     <nav aria-label="Main">${nav.map(([id, s, label]) => action('nav:' + id, s, label, 'nav', view.page === id ? 'aria-current="page"' : '')).join('')}</nav>
     <div class="tools">${tool('help', 'circle-question-mark', 'Help')}<i></i>
-    ${button('account', icon('user-round') + '<span>' + esc(user?.login || 'Sign in') + '</span>' + icon('chevron-down', 15), 'account', (user?.login || 'Sign in') + ' · Account')}</div>`
+    ${device ? deviceStatus(device) : button('account', icon('user-round') + '<span>' + esc(user?.login || 'Sign in') + '</span>' + icon('chevron-down', 15), 'account', (user?.login || 'Sign in') + ' · Account')}</div>`
 }
 export function toolbar(d, undo, redo) {
   return `<h1 class="file-name">${button('file', `<span>${esc(d.name)}</span>${icon('chevron-down', 19)}`, 'layout-title', d.name + ' · Layout menu')}

@@ -215,6 +215,22 @@ nav {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.device-status {
+  font-size: 13px;
+  min-height: 40px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.device-status .icon {
+  color: var(--amber);
+}
+html[data-standalone] {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html[data-standalone] header {
+  padding-top: env(safe-area-inset-top);
+}
 #top .tool {
   color: inherit;
 }
@@ -1569,6 +1585,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 365px) {
+  #top .device-status {
+    font-size: 11px;
+    gap: 3px;
+  }
+  html[data-standalone] #top .tools i {
+    display: none;
+  }
   .account span,
   #top .account span {
     display: none;
