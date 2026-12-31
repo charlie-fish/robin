@@ -10,6 +10,7 @@ import {
   opposite,
   used,
   validateCommand,
+  validateSteps,
 } from './model.js'
 
 function autoAdd(d, n) {
@@ -61,6 +62,53 @@ export function shift(d, n, level, i, insert) {
   }
   return i
 }
+
+// Use inclusive endpoints. Either half of a CV selects the complete command.
+export function rowRange(steps, focus, from = focus) {
+  const first = anchor(steps, Math.min(focus, from))
+  const end = Math.max(focus, from)
+  return { first, last: steps[end][0] === 'cv' ? end + 1 : end }
+}
+
+const clipboardFormat = 'SuperPanel rows v1'
+export function encodeRows(steps, { first, last }) {
+  return JSON.stringify({ format: clipboardFormat, rows: steps.slice(first, last + 1) })
+}
+export function decodeRows(text, config) {
+  const message = 'Copy one or more SuperPanel rows before pasting.'
+  check(typeof text === 'string' && text.length <= 4096, message)
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    check(false, message)
+  }
+  check(data?.format === clipboardFormat && Array.isArray(data.rows), message)
+  integer(data.rows.length, 1, 20, 'Row count')
+  validateSteps(data.rows, config, 'Clipboard ')
+  return data.rows
+}
+export function clearRows(d, n, level, { first, last }) {
+  const steps = d.inputs[n - 1][level].steps
+  for (let i = first; i <= last; i++) steps[i] = ['nop']
+}
+export function planPaste(steps, start, rows) {
+  integer(start, 0, 19, 'Step index')
+  let count = Math.min(steps.length - start, rows.length)
+  // A CV number without its following data row cannot be stored.
+  if (rows[count - 1][0] === 'cv') count--
+  const cleared = []
+  if (count && isData(steps[start][0])) cleared.push(start - 1)
+  if (count && steps[start + count - 1][0] === 'cv') cleared.push(start + count)
+  return { start, rows: rows.slice(0, count), cleared }
+}
+export function pasteRows(d, n, level, { start, rows, cleared }) {
+  const steps = d.inputs[n - 1][level].steps
+  for (const i of cleared) steps[i] = ['nop']
+  steps.splice(start, rows.length, ...clone(rows))
+  autoAdd(d, n)
+}
+
 export function transfer(d, action, n, level, target, side) {
   checkPosition(n, level, 0)
   const source = d.inputs[n - 1]

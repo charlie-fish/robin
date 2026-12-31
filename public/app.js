@@ -13,7 +13,20 @@ import {
   modes,
   startEntries,
 } from './model.js'
-import { write, mirror, shift, transfer, changeOutputs } from './edit.js'
+import {
+  write,
+  mirror,
+  shift,
+  transfer,
+  changeOutputs,
+  rowRange,
+  encodeRows,
+  decodeRows,
+  clearRows,
+  planPaste,
+  pasteRows,
+} from './edit.js'
+import { forgetRows, readClipboard, writeClipboard } from './clipboard.js'
 import { example } from './example.js'
 import { pack, unpack, download, request } from './files.js'
 import {
@@ -70,6 +83,7 @@ let pending = false,
   toastTimer
 const pane = () => v.panes[v.active]
 const steps = () => d.inputs[pane().n - 1][pane().level].steps
+const pasteStart = () => Math.min(v.step, v.rangeAnchor ?? v.step)
 const viewKey = () => 'robin.v1.view.' + (user?.owner_id || 'guest')
 function remember() {
   try {
@@ -167,6 +181,7 @@ function readGuest() {
   return example()
 }
 function loadSession(session) {
+  forgetRows()
   user = session.user
   revision = session.revision
   saveError = ''
@@ -195,6 +210,7 @@ function change(fn, after, keepLast = false, reset = false) {
   if (undo.length > 35) undo.shift()
   redo = []
   d = next
+  v.rangeAnchor = undefined
   if (!keepLast) last = null
   if (drafts.speed) drafts.speed[3] = d.speed
   if (after) after()
@@ -245,7 +261,8 @@ function render(reset = false, revealInput = reset) {
       ${phone.matches ? '' : `<div class="side">${editor(d, v, draft, last)}${notes(d, pane())}</div>`}</div>`
     for (const el of workspace.querySelectorAll('.scroller')) {
       el.scrollTop = scrolls[el.id] || 0
-      if (el.id !== 'index-scroll' || revealInput) scrollInto(el, el.querySelector('.selected'))
+      if (el.id !== 'index-scroll') scrollInto(el, el.querySelector('.current'))
+      else if (revealInput) scrollInto(el, el.querySelector('.selected'))
     }
   } else workspace.innerHTML = v.page === 'config' ? renderConfig(d) : renderStart(d)
   document.title = d.name + ' · SuperPanel'
@@ -256,18 +273,28 @@ function refreshEditor() {
   const el = mobile ? modal : $('.side')
   el.querySelector('.editor').outerHTML = editor(d, v, draft, last, mobile)
 }
-function activate(k, step = 0) {
+function activate(k, step = 0, from) {
   const switched = k !== v.active
   if (switched) last = null
   v.active = k
   v.step = step
+  v.rangeAnchor = from
   loadDraft()
   render(false, switched)
+}
+function focusStep() {
+  $('.step.current')?.focus({ preventScroll: true })
+}
+function selectStep(k, step, extend) {
+  const from = extend && k === v.active ? v.rangeAnchor ?? v.step : undefined
+  activate(k, step, from)
+  focusStep()
 }
 function loadInput(n, level = 'low') {
   const k = v.active
   v.panes[k] = { n, level }
   v.step = 0
+  v.rangeAnchor = undefined
   last = null
   close()
   loadDraft()
@@ -364,6 +391,81 @@ function duplicate() {
       write(data, n, level, i, cmd)
     },
     () => (v.step = i + count),
+  )
+}
+function selectRows() {
+  const { first, last } = rowRange(steps(), v.step, v.rangeAnchor)
+  dialog(
+    'Select rows',
+    num('First row', 'first', first + 1, 1, 20) +
+      num('Last row', 'last', last + 1, 1, 20) +
+      '<p>Choose the same number twice for one row. Use the highlighted toolbar to cut, copy or paste.</p>',
+    'Select rows',
+    (fd) => {
+      close()
+      activate(v.active, Number(fd.get('last')) - 1, Number(fd.get('first')) - 1)
+      focusStep()
+    },
+  )
+}
+function rowCount(count) {
+  return count === 1 ? '1 row' : `${count} rows`
+}
+async function copySelection(cut) {
+  const { n, level } = pane()
+  const range = rowRange(steps(), v.step, v.rangeAnchor)
+  const count = range.last - range.first + 1
+  const text = encodeRows(steps(), range)
+  const message = `${count} ${count === 1 ? 'Row' : 'Rows'} copied to the Clipboard`
+  if (!cut) {
+    await writeClipboard(text)
+    toast(message)
+    return
+  }
+  confirmAction(
+    `Cut ${rowCount(count)}?`,
+    'The selected rows will be moved to the Clipboard and replaced with "No Operation"',
+    'Proceed',
+    async () => {
+      const form = $('#modal-form')
+      // Never clear the source if writing fails or the user has cancelled.
+      await writeClipboard(text)
+      if (!form.isConnected) return
+      change((data) => clearRows(data, n, level, range), () => (v.step = range.first))
+      close()
+      focusStep()
+      toast(message)
+    },
+  )
+}
+async function pasteSelection(text) {
+  const { n, level } = pane()
+  const target = steps()
+  const start = pasteStart()
+  const contents = text ?? (await readClipboard())
+  if (modal.open || v.page !== 'edit' || steps() !== target || start !== pasteStart()) return
+  const rows = decodeRows(contents, d.config)
+  const plan = planPaste(target, start, rows)
+  const count = plan.rows.length
+  let message = `This will overwrite ${rowCount(rows.length)} of data. If there are not enough rows the data will be truncated.`
+  if (count < rows.length) {
+    message += ` Only ${count} of ${rows.length} rows can be pasted here.`
+    if (rows[count][0] === 'cv') message += ' A CV needs two adjacent rows.'
+  }
+  if (plan.cleared.length) {
+    const affected = plan.cleared.map((i) => pad(i + 1)).join(' and ')
+    message += ` To avoid splitting a CV, step${plan.cleared.length > 1 ? 's' : ''} ${affected} will also be set to No Operation.`
+  }
+  confirmAction(
+    `Paste into Input ${pad(n)} ${titleCase(level)}, step ${pad(start + 1)}?`,
+    message,
+    'Proceed',
+    () => {
+      if (count) change((data) => pasteRows(data, n, level, plan), () => (v.step = start))
+      close()
+      focusStep()
+      toast(count ? `${rowCount(count)} pasted` : 'No rows changed. The CV needs two rows.')
+    },
   )
 }
 function chooseInput(k) {
@@ -759,16 +861,20 @@ function help() {
     <p>Riverside Junction is an editable example. Choose the layout name, then New layout to start blank. Sign in to save to a private account on this server. Save file makes a portable backup.</p>
     <h3>Programme an input</h3><p>Choose an input, Low or High, and a step. Apply a command to overwrite that step and advance. A CV uses two adjacent steps. The used count excludes End and No operation.</p>
     <p>Mirror copies your last command to the same step on the other side. It reverses accessory positions and function states. Use the three dots beside Low and High to copy, swap or clear a whole programme.</p>
+    <h3>Copy and paste rows</h3>
+    <p>Click a step, then Shift-click the last step in the same panel. Use Ctrl+C to copy or Ctrl+X to cut. Select a destination step in either panel and use Ctrl+V to paste. On Apple keyboards use ⌘. Press Escape to return to one step.</p>
+    <p>On touchscreens, open the three dots and choose Select rows. Use the highlighted toolbar to cut, copy or paste. Cut replaces rows with No operation. Paste stops at step 20. CV pairs stay together. You can undo a cut or paste in one action.</p>
     <h3>Navigation</h3><p>Choose each input number independently. Select a step to edit that panel. The index loads into the highlighted panel. The pencil edits the title and comments. With a step focused, use the arrow keys to move and Enter to edit. Use Ctrl or ⌘ with Z to undo, Shift + Z to redo and S to save a file.</p>
     <h3>Panel settings</h3><p>Configuration controls polling, outputs, LED behaviour and defaults. Start of Day defines startup actions. This editor stores programmes only. It does not connect to a SuperPanel.</p>`,
   )
 }
 
-async function act(el) {
+async function act(el, shiftKey) {
   const [id, a, b] = el.dataset.act.split(':')
   const k = Number(a)
   switch (id) {
     case 'nav':
+      v.rangeAnchor = undefined
       v.page = a
       render(true)
       break
@@ -894,6 +1000,8 @@ async function act(el) {
     case 'actions':
       if (v.active !== k) activate(k)
       menu(`Input ${pad(pane().n)} · ${titleCase(pane().level)}`, [
+        ['selectRows', 'list-checks', 'Select rows'],
+        ['pasteRows', 'clipboard', 'Paste at step ' + pad(pasteStart() + 1)],
         ['notes:' + pane().n, 'pencil', 'Title and comments'],
         ['mode:' + k, 'toggle-right', 'Input mode'],
         ['copy', 'copy', 'Copy to input'],
@@ -901,15 +1009,25 @@ async function act(el) {
         ['clear', 'trash-2', 'Clear input', true],
       ])
       break
+    case 'selectRows':
+      selectRows()
+      break
+    case 'copyRows':
+    case 'cutRows':
+      await copySelection(id === 'cutRows')
+      break
+    case 'pasteRows':
+      if (modal.open) close()
+      await pasteSelection()
+      break
     case 'copy':
     case 'swap':
     case 'clear':
       inputAction(id)
       break
     case 'step':
-      activate(k, Number(b))
-      if (phone.matches) mobileEditor()
-      else $('.step.selected').focus({ preventScroll: true })
+      selectStep(k, Number(b), shiftKey)
+      if (phone.matches && !shiftKey) mobileEditor()
       break
     case 'adjust': {
       const field = el.form.elements[a]
@@ -959,7 +1077,7 @@ function report(error, form) {
 }
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button[data-act]')
-  if (el) act(el).catch((err) => report(err, el.form))
+  if (el) act(el, e.shiftKey).catch((err) => report(err, el.form))
 })
 document.addEventListener('submit', async (e) => {
   e.preventDefault()
@@ -1014,21 +1132,43 @@ document.addEventListener('change', (e) => {
     if (!phone.matches) $('#editor-form select').focus({ preventScroll: true })
   } else if (el.name === 'entryInput') editEntry(Number(el.value))
 })
+// A native paste event is preferable to asking for clipboard read permission.
+// Some WebKit versions send only key events when focus is on a step button.
+let awaitingPaste = false
+function canUseRows(target) {
+  return v?.page === 'edit' && !modal.open && !target.closest('input,textarea,select,[contenteditable]')
+}
+document.addEventListener('paste', (e) => {
+  awaitingPaste = false
+  if (!canUseRows(e.target)) return
+  e.preventDefault()
+  pasteSelection(e.clipboardData?.getData('text/plain')).catch((error) => report(error))
+})
+document.addEventListener('keyup', (e) => {
+  if (awaitingPaste && e.key.toLowerCase() === 'v') {
+    awaitingPaste = false
+    if (canUseRows(e.target)) pasteSelection().catch((error) => report(error))
+  }
+})
 document.addEventListener('keydown', (e) => {
+  awaitingPaste = false
   if (e.target.type === 'search' && e.key === 'Enter') {
     const first = e.target.closest('.index').querySelector('.index-body .num')
     if (first) first.click()
     return
   }
   if (modal.open || !v) return
+  if (e.key === 'Escape' && v.rangeAnchor !== undefined && canUseRows(e.target)) {
+    selectStep(v.active, v.step, false)
+    return
+  }
   if (e.target.classList.contains('step') && !e.altKey && !e.metaKey && !e.ctrlKey) {
     const [, which, current] = e.target.dataset.act.split(':')
     const pos = Number(current)
     const move = { ArrowDown: Math.min(pos + 1, 19), ArrowUp: Math.max(pos - 1, 0), Home: 0, End: 19 }
     if (Object.hasOwnProperty.call(move, e.key)) {
       e.preventDefault()
-      activate(Number(which), move[e.key])
-      $('.step.selected').focus({ preventScroll: true })
+      selectStep(Number(which), move[e.key], e.shiftKey)
     } else if (e.key === 'Enter' && !phone.matches) {
       e.preventDefault()
       activate(Number(which), pos)
@@ -1042,7 +1182,19 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     saveFile()
   }
-  if (e.target.closest('input,textarea,select')) return
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return
+  if (!e.shiftKey && canUseRows(e.target)) {
+    if (key === 'c' || key === 'x') {
+      if (window.getSelection()?.isCollapsed === false) return
+      e.preventDefault()
+      if (!e.repeat) copySelection(key === 'x').catch((error) => report(error))
+      return
+    }
+    if (key === 'v') {
+      awaitingPaste = true
+      return
+    }
+  }
   if (key === 'z' || key === 'y') {
     e.preventDefault()
     if (key === 'y' || e.shiftKey) historyChange(redo, undo)

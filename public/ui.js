@@ -10,6 +10,7 @@ import {
   startModes,
   startEntries,
 } from './model.js'
+import { rowRange } from './edit.js'
 
 export const esc = (value) =>
   String(value).replace(
@@ -25,6 +26,10 @@ const aliases = {
   stop: 'square-stop',
 }
 const symbols = {
+  scissors:
+    '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 21 21M8.2 15.8 21 3"/>',
+  clipboard:
+    '<rect x="8" y="2" width="8" height="4" rx="1.5"/><path d="M8 4H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3M8 11h8M8 15h6"/>',
   turnout: '<path d="M3 19h18M6 19c8 0 6-14 15-14M16 2l5 3-4 4"/>',
   signal:
     '<rect x="7" y="2" width="10" height="16" rx="5"/><path d="M12 18v4m-4 0h8"/><circle cx="12" cy="7" r="1.4"/><circle cx="12" cy="13" r="1.4"/>',
@@ -136,26 +141,35 @@ export function panel(d, v, k) {
       <span class="poll" title="${poll}"><b class="${poll === 'Normal polling' ? 'ok' : ''}"></b>${poll === 'Polled, no execution' ? 'Polled only' : poll}</span>
       <span class="use-count" title="Steps used">${used(side)} / 20<span> used</span></span>
     </div></div>`
+  const range = active && rowRange(side.steps, v.step, v.rangeAnchor)
+  const selecting = active && v.rangeAnchor !== undefined
+  const heading = selecting
+    ? `<span class="range-label">${pad(range.first + 1)}${range.last === range.first ? '' : '–' + pad(range.last + 1)}</span>
+      <div class="tools">${tool('cutRows', 'scissors', 'Cut rows (Ctrl+X)')}
+      ${tool('copyRows', 'copy', 'Copy rows (Ctrl+C)')}
+      ${tool('pasteRows', 'clipboard', 'Paste rows (Ctrl+V)')}</div>`
+    : `<span>Step</span><span>Command</span>
+      <div class="tools">${tool('insert:' + k, 'plus', 'Insert above selected step', '', !active)}
+      ${tool('duplicate:' + k, 'copy', 'Duplicate selected step', '', !active)}
+      ${tool('delete:' + k, 'trash-2', 'Delete selected step', '', !active)}</div>`
   const list = side.steps
     .map(([id], i) => {
       const cmd = describe(side.steps, i)
       const isActive = active && v.step === i
+      const selected = active && i >= range.first && i <= range.last
       const detail = cmd.detail !== undefined ? `<span class="detail">${esc(cmd.detail)}</span>` : ''
       return button(
         `step:${k}:${i}`,
         `<span class="num">${pad(i + 1)}</span>${tag(cmd.icon, cmd.colour)}
       <span class="command-name">${esc(cmd.label)}</span> ${detail}${isActive ? icon('pencil', 15) : ''}`,
-        `step ${detail ? 'with-detail' : ''} ${id === 'nop' ? 'no-op' : ''} ${isActive ? 'selected' : ''}`,
+        `step ${detail ? 'with-detail' : ''} ${id === 'nop' ? 'no-op' : ''} ${selected ? 'selected' : ''} ${isActive ? 'current' : ''}`,
         `Step ${pad(i + 1)} ${cmd.label} ${cmd.detail ?? ''}`,
-        `aria-pressed="${isActive}" tabindex="${isActive || (!active && i === 0) ? 0 : -1}"`,
+        `aria-pressed="${selected}" tabindex="${isActive || (!active && i === 0) ? 0 : -1}"`,
       )
     })
     .join('')
   return `<section class="card pane ${active ? 'active' : ''}" aria-label="Input ${n} ${level}">
-    ${head}<div class="step-head labels"><span>Step</span><span>Command</span>
-      <div class="tools">${tool('insert:' + k, 'plus', 'Insert above selected step', '', !active)}
-      ${tool('duplicate:' + k, 'copy', 'Duplicate selected step', '', !active)}
-      ${tool('delete:' + k, 'trash-2', 'Delete selected step', '', !active)}</div></div>
+    ${head}<div class="step-head labels${selecting ? ' selecting' : ''}">${heading}</div>
     <div class="scroller steps" id="steps-${k}">${list}</div></section>`
 }
 

@@ -667,11 +667,29 @@ input::placeholder {
 .step-head .icon {
   width: 16px;
 }
-.step-head .tool:last-child:hover {
+.step-head.selecting {
+  background: #ffedb7;
+  color: #76500e;
+  border-color: #f4da8e;
+}
+.step-head.selecting .range-label:first-child {
+  width: auto;
+  padding-left: 7px;
+  letter-spacing: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.step-head.selecting .tool {
+  color: var(--ink);
+}
+.step-head:not(.selecting) .tool:last-child:hover,
+.step-head.selecting .tool:first-child:hover {
   background: #fee4e2;
   color: #a72b25;
 }
 .step {
+  -webkit-user-select: none;
+  user-select: none;
   padding: 0 10px 0 0;
   width: 100%;
   height: 37.5px;

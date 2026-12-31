@@ -283,6 +283,28 @@ export function validateConfig(c) {
     `Input ${n} cannot be both an interrupt and an unused input or output.`,
   )
 }
+// The editor also validates shorter sequences from the clipboard.
+export function validateSteps(steps, config, prefix = '') {
+  for (let j = 0; j < steps.length; j++) {
+    const s = steps[j]
+    try {
+      if (Array.isArray(s) && s[0] === 'cv') {
+        const t = steps[j + 1]
+        check(
+          s.length === 2 && Array.isArray(t) && t.length === 2 && isData(t[0]),
+          'CVs need two adjacent steps.',
+        )
+        validateCommand(readStep(steps, j), config)
+        j++
+      } else {
+        validateCommand(s, config)
+        check(!s[0].endsWith('CV'), 'CVs must be stored as a pair.')
+      }
+    } catch (e) {
+      throw new Invalid(`${prefix}step ${j + 1}. ${e.message}`)
+    }
+  }
+}
 export function validate(d) {
   exact(d, [
     'id',
@@ -329,25 +351,7 @@ export function validate(d) {
       text(data.comments, 8192, 'Comments')
       const { steps } = data
       check(Array.isArray(steps) && steps.length === 20, 'Expected 20 steps per input state.')
-      for (let j = 0; j < 20; j++) {
-        const s = steps[j]
-        try {
-          if (Array.isArray(s) && s[0] === 'cv') {
-            const t = steps[j + 1]
-            check(
-              s.length === 2 && Array.isArray(t) && t.length === 2 && isData(t[0]),
-              'CVs need two adjacent steps.',
-            )
-            validateCommand(readStep(steps, j), d.config)
-            j++
-          } else {
-            validateCommand(s, d.config)
-            check(!s[0].endsWith('CV'), 'CVs must be stored as a pair.')
-          }
-        } catch (e) {
-          throw new Invalid(`Input ${i + 1} ${titleCase(side)}, step ${j + 1}. ${e.message}`)
-        }
-      }
+      validateSteps(steps, d.config, `Input ${i + 1} ${titleCase(side)}, `)
     }
   })
   check(JSON.stringify(d).length <= 1000000, 'The data set is too large. Shorten some comments.')
